@@ -8,6 +8,10 @@
     rel="manifest"
     href="/manifest.json"
   />
+  <meta name="theme-color" content="#090f19" /><link
+    rel="icon"
+    href="/icon.svg"
+  />
   <header>
     <div>
       <strong><i>ϟ</i> Krikbuzz <em>LIVE</em></strong
@@ -16,10 +20,21 @@
     </div>
   </header>
   <main>
+    <div id="tools">
+      <a href="/welcome.html">Match guide</a
+      ><button id="profile">My picks</button
+      ><button id="alerts">Wicket alerts</button
+      ><button id="theme" aria-label="Toggle light and dark mode">☀</button>
+    </div>
     <div class="crumb">
       T20 SERIES &nbsp; / &nbsp; INDIA v AUSTRALIA <span>SIMULATION</span>
     </div>
     <section id="hero" aria-live="polite">Loading match…</section>
+    <div id="burst" hidden></div>
+    <details id="summary" hidden>
+      <summary></summary>
+      <div></div>
+    </details>
     <div class="grid">
       <div>
         <nav>
@@ -57,7 +72,7 @@
           </form>
           <p id="answer" role="status"></p>
           <button id="quick">Top scorer?</button>
-          <button id="rate">Run rate?</button>
+          <button id="voice">Voice</button> <button id="rate">Run rate?</button>
         </article>
         <article>
           <h2>Leaderboard</h2>
@@ -67,7 +82,11 @@
     </div>
     <footer>Krikbuzz Live &nbsp; / &nbsp; Built by Surender Dubey</footer>
   </main>
-  <dialog>
+  <dialog id="account">
+    <button id="dismiss" aria-label="Close profile">×</button>
+    <div id="personal"></div>
+  </dialog>
+  <dialog id="authDialog">
     <form id="auth">
       <button type="button" id="close" aria-label="Close">×</button>
       <h2>Sign in</h2>

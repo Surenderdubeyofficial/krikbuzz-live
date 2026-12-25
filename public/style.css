@@ -337,3 +337,135 @@ footer {
     margin-bottom: 6px;
   }
 }
+#tools {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  gap: 8px;
+  margin: 14px 0;
+}
+#tools a {
+  margin-right: auto;
+  color: var(--muted);
+  font-size: 14px;
+}
+#tools button,
+#voice {
+  padding: 7px 11px;
+  font-size: 13px;
+}
+#theme {
+  font-size: 17px;
+}
+#burst {
+  position: fixed;
+  top: 18%;
+  right: 6%;
+  padding: 12px 28px;
+  z-index: 3;
+  border-radius: 14px;
+  font: bold italic 32px system-ui;
+  pointer-events: none;
+}
+#summary {
+  background: #142232;
+  border-radius: 14px;
+  padding: 14px 20px;
+  margin-top: 16px;
+}
+summary {
+  cursor: pointer;
+  color: var(--green);
+  font-weight: 700;
+}
+#summary div {
+  margin-top: 12px;
+}
+#account {
+  width: min(500px, 95vw);
+}
+#dismiss {
+  float: right;
+}
+#inspect {
+  accent-color: var(--green);
+  padding: 0;
+}
+#panel svg {
+  display: block;
+  width: 100%;
+}
+#panel .row small {
+  letter-spacing: 0;
+}
+#control button {
+  background: #bcfa56;
+  color: #121d16;
+}
+body.day {
+  background: #eff4fa;
+  color: #13213a;
+  --muted: #49596f;
+  --green: #176332;
+  --line: #c7d4de;
+  color-scheme: light;
+}
+.day :is(article, header, dialog, #summary, input) {
+  background: white;
+  color: #10243c;
+}
+.day button {
+  background: #e9eff7;
+}
+.day
+  :is(
+    #login,
+    em,
+    form button:first-of-type:not(#close),
+    .selected,
+    .x6,
+    .chart div
+  ),
+.day .chart div {
+  background: #bcfa56;
+  color: #122222;
+}
+.day #hero {
+  color: white;
+}
+.day #hero :is(b, small) {
+  color: #bcfa56;
+}
+.day .ball:not(.x4, .x6, .xW) {
+  color: white;
+}
+.day :is(#quick, #rate) {
+  color: #203751;
+}
+.day .pick {
+  background: #e3f4ea;
+}
+@media (max-width: 480px) {
+  #tools {
+    gap: 4px;
+  }
+  #tools button,
+  #tools a {
+    font-size: 12px;
+  }
+  #tools button {
+    padding: 8px;
+  }
+  #panel .row small {
+    font-size: 10px;
+  }
+  #panel .row {
+    font-size: 13px;
+  }
+  .crumb {
+    margin-top: 8px;
+  }
+  #hero h1 span {
+    font-size: 15px;
+  }
+}
