@@ -40,6 +40,8 @@ export function deliver(s, x) {
     s.legal++;
     b.b++;
     b.r += runs;
+    if (runs === 4) b.fours = (b.fours || 0) + 1;
+    if (runs === 6) b.sixes = (b.sixes || 0) + 1;
   }
   if (x === "W") {
     s.wickets++;

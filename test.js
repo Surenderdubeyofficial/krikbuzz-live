@@ -60,6 +60,9 @@ test("HTTP contract and roles", { skip: !base }, async () => {
   token = (await call("auth/login", user)).token;
   const m = "matches/demo/";
   await call(m + "simulate", {}, 403);
+  await call(m + "admin", {}, 403);
+  assert.equal((await call(m + "profile", {})).role, "fan");
+  await call(m + "alerts", { endpoint: "https://example.com" }, 400);
   let s = (await call("matches")).matches[0];
   let seq = Math.max(0, s.seq - 3);
   for (let b of (await call(m + "balls?since=" + seq)).balls)
@@ -81,4 +84,71 @@ test("HTTP contract and roles", { skip: !base }, async () => {
   await call(m + "chat", { text: "idiot" }, 422);
   for (let i = 0; i < 5; i++) await call(m + "chat", { text: "Nice play" });
   await call(m + "chat", { text: "Again" }, 429);
+});
+import { validSubscription, keys, recap, notify } from "./extras.js";
+import { ai, diagnostics } from "./inference.js";
+test("innings recap includes three factual highlights and the result", () => {
+  const s = fresh(2, 100, 7);
+  deliver(s, 6);
+  deliver(s, 1);
+  const r = recap(s);
+  assert.equal(r.highlights.length, 3);
+  assert.match(r.highlights[2], /won by 10 wickets/);
+  assert.deepEqual(r.history, [7]);
+});
+test("inference retries the second provider after throttling", async (t) => {
+  const mocked = t.mock.method(globalThis, "fetch", async (u) =>
+    u.includes("groq.com")
+      ? new Response("", { status: 429 })
+      : Response.json({ choices: [{ message: { content: "top" } }] }),
+  );
+  assert.equal(
+    await ai({ GROQ_API_KEY: "test", GEMINI_API_KEY: "test" }, "top scorer"),
+    "top",
+  );
+  assert.equal(mocked.mock.calls.length, 2);
+  assert.equal(diagnostics["llama-3.1-8b-instant"], "HTTP 429");
+});
+test("Web Push encrypts a wicket and retires expired subscriptions", async (t) => {
+  const store = new Map(),
+    vap = await keys({
+      get: (k) => store.get(k),
+      put: (k, v) => store.set(k, v),
+    });
+  const pair = await crypto.subtle.generateKey(
+    { name: "ECDH", namedCurve: "P-256" },
+    true,
+    ["deriveBits"],
+  );
+  const sub = {
+    endpoint: "https://fcm.googleapis.com/fcm/send/test",
+    keys: {
+      auth: crypto.randomBytes
+        ? crypto.randomBytes(16).toString("base64url")
+        : Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString(
+            "base64url",
+          ),
+      p256dh: Buffer.from(
+        await crypto.subtle.exportKey("raw", pair.publicKey),
+      ).toString("base64url"),
+    },
+  };
+  assert(validSubscription(sub));
+  assert(!validSubscription({ ...sub, endpoint: "https://example.com/" }));
+  const mocked = t.mock.method(
+    globalThis,
+    "fetch",
+    async () => new Response("", { status: 410 }),
+  );
+  let removed;
+  await notify(
+    (sql, e) =>
+      sql.startsWith("SELECT")
+        ? [{ endpoint: sub.endpoint, data: JSON.stringify(sub) }]
+        : (removed = e),
+    vap,
+    { seq: 99, batter: "Kohli", total: 12, wickets: 1, overs: "1.2" },
+  );
+  assert.equal(mocked.mock.calls.length, 1);
+  assert.equal(removed, sub.endpoint);
 });

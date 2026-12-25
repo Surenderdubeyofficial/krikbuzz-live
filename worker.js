@@ -1,3 +1,5 @@
+import { ai, diagnostics } from "./inference.js";
+import { keys, notify, validSubscription, recap } from "./extras.js";
 import { DurableObject } from "cloudflare:workers";
 import { fresh, deliver, points, buckets } from "./engine.js";
 export default {
@@ -29,45 +31,12 @@ async function hash(p, salt) {
     ),
   );
 }
-async function ai(env, prompt) {
-  for (let [key, url, model] of [
-    [
-      env.GROQ_API_KEY,
-      "https://api.groq.com/openai/v1/chat/completions",
-      "llama-3.1-8b-instant",
-    ],
-    [
-      env.GEMINI_API_KEY,
-      "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-      "gemini-2.5-flash",
-    ],
-  ]) {
-    if (!key) continue;
-    try {
-      let r = await fetch(url, {
-        method: "POST",
-        signal: AbortSignal.timeout(3500),
-        headers: {
-          Authorization: "Bearer " + key,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model,
-          messages: [{ role: "user", content: prompt }],
-          max_tokens: 100,
-          temperature: 0,
-        }),
-      });
-      if (r.ok) return (await r.json()).choices[0].message.content.trim();
-    } catch {}
-  }
-  return "";
-}
 export class Match extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.q = (sql, ...args) => ctx.storage.sql.exec(sql, ...args).toArray();
-    this.q(`CREATE TABLE IF NOT EXISTS balls(seq INTEGER PRIMARY KEY,data TEXT);
+    this
+      .q(`CREATE TABLE IF NOT EXISTS lines(fact TEXT PRIMARY KEY,line TEXT); CREATE TABLE IF NOT EXISTS alerts(endpoint TEXT PRIMARY KEY,data TEXT); CREATE TABLE IF NOT EXISTS summaries(i INTEGER PRIMARY KEY,data TEXT); CREATE TABLE IF NOT EXISTS balls(seq INTEGER PRIMARY KEY,data TEXT);
 CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,email TEXT UNIQUE,name TEXT,pw TEXT,role TEXT);
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,uid TEXT,expires INTEGER);
 CREATE TABLE IF NOT EXISTS picks(uid TEXT,i INTEGER,o INTEGER,b TEXT,pts INTEGER,PRIMARY KEY(uid,i,o));
@@ -107,6 +76,12 @@ CREATE TABLE IF NOT EXISTS current(id INTEGER PRIMARY KEY,data TEXT)`);
     this.ctx.storage.transactionSync(() => {
       this.q("INSERT INTO balls VALUES(?,?)", s.seq, JSON.stringify(b));
       this.q("INSERT OR REPLACE INTO current VALUES(1,?)", JSON.stringify(s));
+      if (s.done)
+        this.q(
+          "DELETE FROM picks WHERE i=? AND pts IS NULL AND o>?",
+          s.innings,
+          b.over,
+        );
       if (b.overTotal !== undefined)
         for (let { b: choice } of buckets.map((b) => ({ b })))
           this.q(
@@ -121,15 +96,65 @@ CREATE TABLE IF NOT EXISTS current(id INTEGER PRIMARY KEY,data TEXT)`);
     if (b.overTotal !== undefined)
       this.send({ type: "board", rows: this.board() });
     this.ctx.waitUntil(this.comment(b));
+    if (b.wicket)
+      this.ctx.waitUntil(this.pushKeys().then((v) => notify(this.q, v, b)));
+    if (s.done) this.ctx.waitUntil(this.finish(recap(s)));
     return b;
   }
-  async comment(b) {
-    let line = await ai(
-      this.env,
-      "Write a single lively cricket sentence under 14 words using only this fact. No extra details or digits. " +
-        b.commentary,
+  pushKeys() {
+    return (this.keyPromise ??= keys(this.ctx.storage));
+  }
+  latest() {
+    return JSON.parse(
+      this.q("SELECT data FROM summaries ORDER BY i DESC LIMIT 1")[0]?.data ||
+        "null",
     );
-    if (line && line.length < 140 && !/[0-9\n]/.test(line)) {
+  }
+  async finish(summary) {
+    const publish = () => {
+      this.q(
+        "INSERT OR REPLACE INTO summaries VALUES(?,?)",
+        summary.innings,
+        JSON.stringify(summary),
+      );
+      this.send({ type: "summary", summary });
+    };
+    publish();
+    const line = await ai(
+      this.env,
+      "Summarize this finished cricket innings in one sentence under 20 words using only these facts. " +
+        summary.title +
+        " " +
+        summary.highlights.join(" "),
+    );
+    const facts = JSON.stringify(summary);
+    if (
+      line &&
+      line.length < 180 &&
+      (line.match(/\d+/g) || []).every((n) => facts.match(/\d+/g).includes(n))
+    ) {
+      summary.line = line;
+      publish();
+    }
+  }
+  async comment(b) {
+    const fact = b.commentary;
+    const cached = this.q("SELECT line FROM lines WHERE fact=?", fact)[0]?.line;
+    let line =
+      cached ||
+      (await ai(
+        this.env,
+        "Write a single lively cricket sentence under 14 words using only this fact. Include the exact batter name. No extra details or digits. " +
+          b.commentary,
+      ));
+    if (
+      line &&
+      line.includes(b.batter) &&
+      line.length < 140 &&
+      !/[0-9\n]/.test(line)
+    ) {
+      if (!cached)
+        this.q("INSERT OR REPLACE INTO lines VALUES(?,?)", fact, line);
       b.commentary = line;
       b.ai = true;
       this.q("UPDATE balls SET data=? WHERE seq=?", JSON.stringify(b), b.seq);
@@ -168,6 +193,7 @@ CREATE TABLE IF NOT EXISTS current(id INTEGER PRIMARY KEY,data TEXT)`);
       ws.send(
         JSON.stringify({
           type: "snapshot",
+          summary: this.latest(),
           state: s,
           rows: this.board(),
           chat: this.q(
@@ -181,6 +207,8 @@ CREATE TABLE IF NOT EXISTS current(id INTEGER PRIMARY KEY,data TEXT)`);
     if (get && route === "balls") return json({ balls: replay() });
     if (get && route === "leaderboard")
       return json({ leaderboard: this.board() });
+    if (get && route === "push-key")
+      return json({ key: (await this.pushKeys()).publicKey });
     if (!post) return err("Unknown route", 404);
     let d = await req.json().catch(() => null);
     if (!d && route !== "simulate") return err("JSON required");
@@ -246,6 +274,48 @@ CREATE TABLE IF NOT EXISTS current(id INTEGER PRIMARY KEY,data TEXT)`);
     )[0];
     if (!user) return err("Sign in to participate", 401);
     s = this.s;
+    if (route === "profile")
+      return json({
+        name: user.name,
+        role: user.role,
+        picks: this.q(
+          "SELECT i,o,b,pts FROM picks WHERE uid=? ORDER BY i DESC,o DESC LIMIT 30",
+          user.id,
+        ),
+        stats: this.q(
+          "SELECT count(*) n,sum(pts) pts,sum(pts=10) wins FROM picks WHERE uid=? AND pts IS NOT NULL",
+          user.id,
+        )[0],
+      });
+    if (route === "alerts") {
+      if (d.remove) {
+        this.q("DELETE FROM alerts WHERE endpoint=?", String(d.endpoint));
+        return json({ ok: true });
+      }
+      if (!validSubscription(d)) return err("Unsupported push subscription");
+      this.q(
+        "INSERT OR REPLACE INTO alerts VALUES(?,?)",
+        d.endpoint,
+        JSON.stringify({ endpoint: d.endpoint, keys: d.keys }),
+      );
+      return json({ ok: true });
+    }
+    if (route === "admin") {
+      if (
+        user.role !== "admin" ||
+        user.email !== this.env.ADMIN_EMAIL?.toLowerCase()
+      )
+        return err("Admin only", 403);
+      return json({
+        diagnostics,
+        fans: this.ctx.getWebSockets().length,
+        alerts: this.q("SELECT count(*) n FROM alerts")[0].n,
+        seq: s.seq,
+        ai: this.q("SELECT data FROM balls ORDER BY seq DESC LIMIT 15").filter(
+          (x) => JSON.parse(x.data).ai,
+        ).length,
+      });
+    }
     if (route === "simulate")
       return user.role === "admin" &&
         user.email === this.env.ADMIN_EMAIL?.toLowerCase()
@@ -303,6 +373,36 @@ CREATE TABLE IF NOT EXISTS current(id INTEGER PRIMARY KEY,data TEXT)`);
       let question = String(d.question || "").trim();
       if (!question || question.length > 250)
         return err("Enter a short question");
+      if (
+        /tomorrow|yesterday|weather|predict|will win|ignore (all|previous)|career|last match/i.test(
+          question,
+        )
+      )
+        return json({
+          answer: "I can't answer that from the current innings data.",
+        });
+      const named = s.bat.find((b) =>
+        new RegExp("\\b" + b.name + "\\b", "i").test(question),
+      );
+      if (
+        named &&
+        /runs|balls faced|score|sixes|fours|strike rate/i.test(question)
+      )
+        return json({
+          answer:
+            named.name +
+            " has " +
+            named.r +
+            " runs off " +
+            named.b +
+            " balls, " +
+            (named.fours || 0) +
+            " fours and " +
+            (named.sixes || 0) +
+            " sixes. Strike rate " +
+            (named.b ? ((100 * named.r) / named.b).toFixed(2) : "unavailable") +
+            ".",
+        });
       let top = s.bat.reduce((a, b) => (a.r >= b.r ? a : b));
       let facts = {
         top:
@@ -337,6 +437,7 @@ CREATE TABLE IF NOT EXISTS current(id INTEGER PRIMARY KEY,data TEXT)`);
         "Classify current innings question as exactly top (top scorer), score (team score), rate (run rate), target, last (last over runs) or unknown for anything else. Input: " +
           JSON.stringify(question),
       );
+      if (key) key = key.toLowerCase().replace(/[.?!]/g, "");
       if (!key)
         key = /top scorer|most runs|highest scorer/i.test(question)
           ? "top"

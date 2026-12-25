@@ -14,5 +14,10 @@
   "devDependencies": {
     "prettier": "^3.10.3",
     "wrangler": "^4.177.0"
+  },
+  "dependencies": {
+    "@block65/webcrypto-web-push": "^2.0.0",
+    "redis": "^6.4.0",
+    "ws": "^8.23.4"
   }
 }
