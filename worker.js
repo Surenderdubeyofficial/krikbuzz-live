@@ -219,10 +219,11 @@ CREATE TABLE IF NOT EXISTS current(id INTEGER PRIMARY KEY,data TEXT)`);
         if (!row) return err("Email already registered", 409);
       } else if (!row || (!admin && (await hash(password, row.id)) !== row.pw))
         return err("Invalid credentials", 401);
-      let token = crypto.randomUUID() + crypto.randomUUID();
+      let token =
+        (admin ? "admin." : "") + crypto.randomUUID() + crypto.randomUUID();
       this.q(
         "INSERT INTO sessions VALUES(?,?,?)",
-        token,
+        admin ? await hash(password, token) : token,
         row.id,
         Date.now() + 86400000,
       );
@@ -231,10 +232,17 @@ CREATE TABLE IF NOT EXISTS current(id INTEGER PRIMARY KEY,data TEXT)`);
         user: { id: row.id, email, name: row.name, role: row.role },
       });
     }
+    // Bind admin sessions to the current secret. Reject legacy unbound sessions.
+    const bearer =
+      req.headers.get("Authorization")?.match(/^Bearer (.+)$/)?.[1] || "";
+    const privileged = bearer.startsWith("admin.");
+    if (privileged && !this.env.ADMIN_PASSWORD)
+      return err("Admin disabled", 401);
     let user = this.q(
-      "SELECT users.* FROM sessions JOIN users ON uid=id WHERE token=? AND expires>?",
-      req.headers.get("Authorization")?.match(/^Bearer (.+)$/)?.[1] || "",
+      "SELECT users.* FROM sessions JOIN users ON uid=id WHERE token=? AND expires>? AND role=?",
+      privileged ? await hash(this.env.ADMIN_PASSWORD, bearer) : bearer,
       Date.now(),
+      privileged ? "admin" : "fan",
     )[0];
     if (!user) return err("Sign in to participate", 401);
     s = this.s;

@@ -1,6 +1,19 @@
 {
- "name":"krikbuzz-live","main":"worker.js","compatibility_date":"2026-01-01",
- "assets":{"directory":"public","binding":"ASSETS"},
- "durable_objects":{"bindings":[{"name":"MATCH","class_name":"Match"}]},
- "migrations":[{"tag":"v1","new_sqlite_classes":["Match"]}]
+  "name": "krikbuzz-live",
+  "main": "worker.js",
+  "compatibility_date": "2026-01-01",
+  "keep_vars": true,
+  "secrets": {
+    "required": [
+      "ADMIN_EMAIL",
+      "ADMIN_PASSWORD",
+      "GEMINI_API_KEY",
+      "GROQ_API_KEY",
+    ],
+  },
+  "assets": { "directory": "public", "binding": "ASSETS" },
+  "durable_objects": {
+    "bindings": [{ "name": "MATCH", "class_name": "Match" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Match"] }],
 }
