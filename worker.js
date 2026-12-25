@@ -174,9 +174,10 @@ CREATE TABLE IF NOT EXISTS current(id INTEGER PRIMARY KEY,data TEXT)`);
     let since = Number(u.searchParams.get("since") || 0);
     if (!Number.isSafeInteger(since) || since < 0)
       return err("Invalid sequence");
-    let replay = () =>
-      this.q("SELECT data FROM balls WHERE seq>? ORDER BY seq", since).map(
-        (x) => JSON.parse(x.data),
+    const replay = () =>
+      this.ctx.storage.sql.exec(
+        "SELECT data FROM balls WHERE seq>? ORDER BY seq",
+        since,
       );
     if (get && p === "/api/health") return json({ status: "ok" });
     if (get && p === "/api/matches")
@@ -189,7 +190,7 @@ CREATE TABLE IF NOT EXISTS current(id INTEGER PRIMARY KEY,data TEXT)`);
     ) {
       let [client, ws] = Object.values(new WebSocketPair());
       this.ctx.acceptWebSocket(ws);
-      for (let b of replay()) ws.send(JSON.stringify(b));
+      for (let b of replay()) ws.send(b.data);
       ws.send(
         JSON.stringify({
           type: "snapshot",
@@ -204,7 +205,45 @@ CREATE TABLE IF NOT EXISTS current(id INTEGER PRIMARY KEY,data TEXT)`);
       return new Response(null, { status: 101, webSocket: client });
     }
     let route = p.replace(/^\/api\/matches\/demo\//, "");
-    if (get && route === "balls") return json({ balls: replay() });
+    if (get && route === "balls") {
+      // A bounded page per pull keeps long HTTP catch-ups out of the JS heap.
+      const until = s.seq,
+        query = this.q;
+      let cursor = since;
+      return new Response(
+        new ReadableStream({
+          start(c) {
+            c.enqueue(enc('{"balls":['));
+          },
+          pull(c) {
+            const rows = query(
+              "SELECT seq,data FROM balls WHERE seq>? AND seq<=? ORDER BY seq LIMIT 256",
+              cursor,
+              until,
+            );
+            if (rows.length) {
+              c.enqueue(
+                enc(
+                  (cursor === since ? "" : ",") +
+                    rows.map((x) => x.data).join(","),
+                ),
+              );
+              cursor = rows.at(-1).seq;
+            }
+            if (!rows.length || cursor >= until) {
+              c.enqueue(enc("]}"));
+              c.close();
+            }
+          },
+        }),
+        {
+          headers: {
+            "content-type": "application/json",
+            "cache-control": "no-store",
+          },
+        },
+      );
+    }
     if (get && route === "leaderboard")
       return json({ leaderboard: this.board() });
     if (get && route === "push-key")

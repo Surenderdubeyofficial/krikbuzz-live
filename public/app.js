@@ -315,11 +315,19 @@ async function connect() {
     let ws = new WebSocket(
       location.origin.replace("http", "ws") + "/ws?matchId=demo&since=" + seq,
     );
+    let timeout;
+    function watch() {
+      clearTimeout(timeout);
+      timeout = setTimeout(() => ws.close(), 12000);
+    }
+    watch();
     ws.onclose = () => {
+      clearTimeout(timeout);
       $("status").textContent = "Reconnecting…";
       setTimeout(connect, 1300);
     };
     ws.onmessage = (e) => {
+      watch();
       let m = JSON.parse(e.data);
       if (m.summary && (!summary || summary.innings <= m.summary.innings)) {
         summary = m.summary;
@@ -347,7 +355,7 @@ async function connect() {
         $("messages").textContent = "Start the conversation";
         m.chat.forEach(chat);
       }
-      if (m.type === "board" && $("account").open) profile();
+      if (m.type === "board" && $("account").open) profile(true);
       if (m.rows)
         $("board").innerHTML =
           m.rows
@@ -448,10 +456,11 @@ function celebrate(x) {
     );
   setTimeout(() => (burst.hidden = true), 1100);
 }
-async function profile() {
+async function profile(refresh = false) {
   try {
     let d = await post(api + "profile", {}),
       stats = d.stats;
+    if (refresh === true && !$("account").open) return;
     $("personal").innerHTML =
       "<h2>" +
       esc(d.name) +
