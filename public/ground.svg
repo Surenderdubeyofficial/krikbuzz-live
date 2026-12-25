@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 260">
+<defs>
+<radialGradient id="sky" cx=".74" cy=".7" r=".6"><stop stop-color="#519bea"/><stop offset="1" stop-color="#081634"/></radialGradient>
+<radialGradient id="halo"><stop stop-color="white" stop-opacity=".82"/><stop offset=".4" stop-color="#97e6ff" stop-opacity=".32"/><stop offset="1" stop-color="#57bcff" stop-opacity="0"/></radialGradient>
+<pattern id="crowd" width="27" height="13" patternUnits="userSpaceOnUse"><path stroke="#71a5dd" stroke-dasharray="2 5 1 4 3 7" stroke-width="2" d="M0 3h27M-7 9h34"/><path stroke="#ffeab1" stroke-dasharray="1 8 2 13" stroke-width="2" d="M3 5h24"/></pattern>
+<pattern id="lights" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="3.4" fill="white"/></pattern>
+<g id="tower"><path stroke="#10254a" stroke-width="8" d="M0 10v140"/><circle r="118" fill="url(#halo)"/><rect x="-40" y="-16" width="80" height="32" fill="url(#lights)"/></g>
+</defs>
+<rect width="1120" height="260" fill="url(#sky)"/>
+<use href="#tower" transform="translate(645 78) rotate(-13)"/><use href="#tower" transform="translate(1040 55) rotate(13)"/>
+<path fill="#102044" stroke="#aadcff" stroke-width="4" d="M0 35Q820 260 1120 108V270H0Z"/>
+<path fill="url(#crowd)" d="M0 42Q820 267 1120 115V270H0Z"/>
+<path stroke="#63c9ff" stroke-width="4" fill="none" d="M0 80Q820 280 1120 155M0 115Q820 290 1120 192"/>
+<ellipse cx="830" cy="302" rx="408" ry="73" fill="#247a66" stroke="#baffbb" stroke-width="4"/>
+<ellipse cx="830" cy="301" rx="310" ry="62" fill="#349466"/>
+<path fill="#d4bd8b" d="M813 246h34l13 19h-60z"/>
+</svg>

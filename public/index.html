@@ -1,0 +1,19 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Krikbuzz Live • Match centre</title><link rel=stylesheet href="/style.css"><link rel=manifest href="/manifest.json">
+<header><div><strong><i>ϟ</i> Krikbuzz <em>LIVE</em></strong><span id=status role=status>Connecting…</span><button id=login>Sign in</button></div></header>
+<main>
+<div class=crumb>T20 SERIES &nbsp; / &nbsp; INDIA v AUSTRALIA <span>SIMULATION</span></div>
+<section id=hero aria-live=polite>Loading match…</section>
+<div class=grid>
+<div>
+<nav><button class=on>Live feed</button><button>Scorecard</button><button>Analytics</button><button>Chat</button></nav>
+<article id=panel></article>
+<article id=chatbox hidden><div id=messages aria-live=polite></div><form id=chat><input aria-label="Chat message" maxlength=300 required placeholder="Join the conversation"><button>Send</button></form></article>
+</div>
+<aside>
+<article class=pick><h2>◎ &nbsp; Predict the over</h2><div id=predict></div><small>Exact +10 pts &nbsp; • &nbsp; Adjacent +3 pts</small></article>
+<article><h2><b>✦</b> &nbsp; Ask the match</h2><form id=ask><input required aria-label="Question" maxlength=250 placeholder="Who is the top scorer?"><button aria-label="Ask">↑</button></form><p id=answer role=status></p><button id=quick>Top scorer?</button> <button id=rate>Run rate?</button></article>
+<article><h2>Leaderboard</h2><div id=board>Waiting for results…</div></article>
+</aside></div>
+<footer>Krikbuzz Live &nbsp; / &nbsp; Built by Surender Dubey</footer></main>
+<dialog><form id=auth><button type=button id=close aria-label="Close">×</button><h2>Sign in</h2><input hidden maxlength=36 placeholder="Display name" aria-label="Display name"><input required type=email placeholder=Email aria-label=Email><input required type=password minlength=6 placeholder=Password aria-label=Password><p role=alert></p><button>Continue</button><button type=button id=switch>Create account</button></form></dialog>
+<div id=toast role=status hidden></div><script type=module src=/app.js></script></html>
