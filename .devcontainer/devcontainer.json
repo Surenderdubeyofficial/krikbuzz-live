@@ -1,0 +1,1 @@
+{"name":"Krikbuzz Live","image":"mcr.microsoft.com/devcontainers/javascript-node:24","forwardPorts":[8787],"postCreateCommand":"npm ci"}
