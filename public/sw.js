@@ -1,4 +1,4 @@
-const version = "krik-2";
+const version = "krik-3";
 self.addEventListener("install", (e) =>
   e.waitUntil(
     caches
@@ -11,7 +11,7 @@ self.addEventListener("install", (e) =>
           "/ground.svg",
           "/manifest.json",
           "/icon.svg",
-          "/welcome.html",
+          "/welcome",
           "/icon192.png",
           "/icon512.png",
         ]),

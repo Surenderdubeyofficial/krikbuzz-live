@@ -72,10 +72,22 @@ CREATE TABLE IF NOT EXISTS current(id INTEGER PRIMARY KEY,data TEXT)`);
       this.s,
       options[Math.floor(Math.random() * options.length)],
     );
+    // Include cached commentary in the first durable write and live message.
+    const cached = this.q(
+      "SELECT line FROM lines WHERE fact=?",
+      b.commentary,
+    )[0];
+    if (cached) {
+      b.commentary = cached.line;
+      b.ai = true;
+    }
     this.s = s;
     this.ctx.storage.transactionSync(() => {
       this.q("INSERT INTO balls VALUES(?,?)", s.seq, JSON.stringify(b));
-      this.q("INSERT OR REPLACE INTO current VALUES(1,?)", JSON.stringify(s));
+      this.q(
+        "INSERT INTO current VALUES(1,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data",
+        JSON.stringify(s),
+      );
       if (s.done)
         this.q(
           "DELETE FROM picks WHERE i=? AND pts IS NULL AND o>?",
@@ -83,7 +95,7 @@ CREATE TABLE IF NOT EXISTS current(id INTEGER PRIMARY KEY,data TEXT)`);
           b.over,
         );
       if (b.overTotal !== undefined)
-        for (let { b: choice } of buckets.map((b) => ({ b })))
+        for (const choice of buckets)
           this.q(
             "UPDATE picks SET pts=? WHERE i=? AND o=? AND b=?",
             points(b.overTotal, choice),
@@ -95,7 +107,7 @@ CREATE TABLE IF NOT EXISTS current(id INTEGER PRIMARY KEY,data TEXT)`);
     this.send({ ...b, state: s });
     if (b.overTotal !== undefined)
       this.send({ type: "board", rows: this.board() });
-    this.ctx.waitUntil(this.comment(b));
+    if (!b.ai) this.ctx.waitUntil(this.comment(b));
     if (b.wicket)
       this.ctx.waitUntil(this.pushKeys().then((v) => notify(this.q, v, b)));
     if (s.done) this.ctx.waitUntil(this.finish(recap(s)));
@@ -139,22 +151,18 @@ CREATE TABLE IF NOT EXISTS current(id INTEGER PRIMARY KEY,data TEXT)`);
   }
   async comment(b) {
     const fact = b.commentary;
-    const cached = this.q("SELECT line FROM lines WHERE fact=?", fact)[0]?.line;
-    let line =
-      cached ||
-      (await ai(
-        this.env,
-        "Write a single lively cricket sentence under 14 words using only this fact. Include the exact batter name. No extra details or digits. " +
-          b.commentary,
-      ));
+    const line = await ai(
+      this.env,
+      "Write a single lively cricket sentence under 14 words using only this fact. Include the exact batter name. No extra details or digits. " +
+        fact,
+    );
     if (
       line &&
       line.includes(b.batter) &&
       line.length < 140 &&
       !/[0-9\n]/.test(line)
     ) {
-      if (!cached)
-        this.q("INSERT OR REPLACE INTO lines VALUES(?,?)", fact, line);
+      this.q("INSERT OR REPLACE INTO lines VALUES(?,?)", fact, line);
       b.commentary = line;
       b.ai = true;
       this.q("UPDATE balls SET data=? WHERE seq=?", JSON.stringify(b), b.seq);

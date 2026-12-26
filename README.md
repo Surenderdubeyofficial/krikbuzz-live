@@ -52,6 +52,20 @@ python load.py https://krikbuzz-live.sequoia-condition.workers.dev
 
 The integration suite creates a disposable fan and posts test chat. Use a local database. The load probe checks sequence continuity from two deliveries back and measures five new balls after all 50 sockets receive snapshots. It compares client and server wall clocks, so clock skew matters. On Dec 25, 2026 the maximum observed was 75 ms for 250 live messages. A separate measurement including connection setup and replay reached 3294 ms. Results vary by network.
 
+### Check a deployment from Codespaces
+
+These read-only checks use Node 24 and curl. The release check compares the served assets with the current Git checkout, checks the public push key and confirms the demo sequence advances. Its default is the original workers.dev URL. Pass a different URL as the first argument when testing another environment.
+
+```sh
+node verify-release.js
+# Local Worker running at port 8787
+node verify-release.js http://localhost:8787
+# Requires Python Playwright and Chromium
+python browser-test.py http://localhost:8787
+```
+
+The browser test creates two clean contexts and checks the match page, theme, analytics, offline scorecard and cached guide. It accepts CHROMIUM_PATH for nonstandard browser locations. The verification scripts do not create accounts, trigger the simulator or post chat.
+
 ## Using the extended match centre
 
 The home screen opens on the current match. Open Match guide for the welcome page and playing instructions.
