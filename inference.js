@@ -3,7 +3,7 @@ export async function ai(env, prompt) {
   const providers = [
     {
       key: env.GROQ_API_KEY,
-      name: "groq-llama-3.3-70b-versatile",
+      name: "groq-openai-gpt-oss-20b",
       url: "https://api.groq.com/openai/v1/chat/completions",
       run: (key) => ({
         headers: {
@@ -11,7 +11,7 @@ export async function ai(env, prompt) {
           "Content-Type": "application/json",
         },
         body: {
-          model: "llama-3.3-70b-versatile",
+          model: "openai/gpt-oss-20b",
           messages: [{ role: "user", content: prompt }],
           max_tokens: 180,
           temperature: 0,
@@ -21,9 +21,9 @@ export async function ai(env, prompt) {
     },
     {
       key: env.GEMINI_API_KEY,
-      name: "gemini-2.5-flash",
+      name: "gemini-3.5-flash-lite",
       url: (key) =>
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" +
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" +
         encodeURIComponent(key),
       run: () => ({
         headers: { "Content-Type": "application/json" },

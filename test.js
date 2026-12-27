@@ -109,7 +109,7 @@ test("inference retries the second provider after throttling", async (t) => {
     "top",
   );
   assert.equal(mocked.mock.calls.length, 2);
-  assert.equal(diagnostics["groq-llama-3.3-70b-versatile"], "HTTP 429");
+  assert.equal(diagnostics["groq-openai-gpt-oss-20b"], "HTTP 429");
 });
 test("Web Push encrypts a wicket and retires expired subscriptions", async (t) => {
   const store = new Map(),
