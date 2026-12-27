@@ -100,14 +100,16 @@ test("inference retries the second provider after throttling", async (t) => {
   const mocked = t.mock.method(globalThis, "fetch", async (u) =>
     u.includes("groq.com")
       ? new Response("", { status: 429 })
-      : Response.json({ choices: [{ message: { content: "top" } }] }),
+      : Response.json({
+          candidates: [{ content: { parts: [{ text: "top" }] } }],
+        }),
   );
   assert.equal(
     await ai({ GROQ_API_KEY: "test", GEMINI_API_KEY: "test" }, "top scorer"),
     "top",
   );
   assert.equal(mocked.mock.calls.length, 2);
-  assert.equal(diagnostics["llama-3.1-8b-instant"], "HTTP 429");
+  assert.equal(diagnostics["groq-llama-3.3-70b-versatile"], "HTTP 429");
 });
 test("Web Push encrypts a wicket and retires expired subscriptions", async (t) => {
   const store = new Map(),

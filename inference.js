@@ -1,43 +1,75 @@
 export const diagnostics = {};
 export async function ai(env, prompt) {
-  for (let [key, url, model] of [
-    [
-      env.GROQ_API_KEY,
-      "https://api.groq.com/openai/v1/chat/completions",
-      "llama-3.1-8b-instant",
-    ],
-    [
-      env.GEMINI_API_KEY,
-      "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-      "gemini-2.5-flash",
-    ],
-  ]) {
-    if (!key) {
-      diagnostics[model] = "Unconfigured";
-      continue;
-    }
-    try {
-      let r = await fetch(url, {
-        method: "POST",
-        signal: AbortSignal.timeout(3500),
+  const providers = [
+    {
+      key: env.GROQ_API_KEY,
+      name: "groq-llama-3.3-70b-versatile",
+      url: "https://api.groq.com/openai/v1/chat/completions",
+      run: (key) => ({
         headers: {
           Authorization: "Bearer " + key,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          model,
+        body: {
+          model: "llama-3.3-70b-versatile",
           messages: [{ role: "user", content: prompt }],
-          max_tokens: model.startsWith("gemini") ? 512 : 100,
+          max_tokens: 180,
           temperature: 0,
-        }),
+        },
+      }),
+      read: (d) => d.choices?.[0]?.message?.content,
+    },
+    {
+      key: env.GEMINI_API_KEY,
+      name: "gemini-2.5-flash",
+      url: (key) =>
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" +
+        encodeURIComponent(key),
+      run: () => ({
+        headers: { "Content-Type": "application/json" },
+        body: {
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { maxOutputTokens: 220, temperature: 0 },
+        },
+      }),
+      read: (d) =>
+        d.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join(""),
+    },
+  ];
+  for (const provider of providers) {
+    if (!provider.key) {
+      diagnostics[provider.name] = "Unconfigured";
+      continue;
+    }
+    try {
+      const request = provider.run(provider.key),
+        url =
+          typeof provider.url === "function"
+            ? provider.url(provider.key)
+            : provider.url;
+      const response = await fetch(url, {
+        method: "POST",
+        signal: AbortSignal.timeout(8000),
+        headers: request.headers,
+        body: JSON.stringify(request.body),
       });
-      diagnostics[model] = "HTTP " + r.status;
-      if (r.ok) {
-        const out = (await r.json()).choices[0].message.content.trim();
-        if (out) return out;
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const message = String(payload.error?.message || "")
+          .replace(/[\r\n]+/g, " ")
+          .slice(0, 110);
+        diagnostics[provider.name] =
+          "HTTP " + response.status + (message ? " · " + message : "");
+        continue;
       }
+      const answer = String(provider.read(payload) || "").trim();
+      if (answer) {
+        diagnostics[provider.name] = "Ready";
+        return answer;
+      }
+      diagnostics[provider.name] = "Empty response";
     } catch {
-      diagnostics[model] = "Unavailable";
+      diagnostics[provider.name] = "Unavailable";
     }
   }
   return "";
