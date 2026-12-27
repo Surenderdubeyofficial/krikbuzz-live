@@ -96,21 +96,35 @@ test("innings recap includes three factual highlights and the result", () => {
   assert.match(r.highlights[2], /won by 10 wickets/);
   assert.deepEqual(r.history, [7]);
 });
-test("inference retries the second provider after throttling", async (t) => {
-  const mocked = t.mock.method(globalThis, "fetch", async (u) =>
-    u.includes("groq.com")
-      ? new Response("", { status: 429 })
-      : Response.json({
+test("inference uses Gemini first and falls back to Groq", async (t) => {
+  const mocked = t.mock.method(globalThis, "fetch", async (url) =>
+    String(url).includes("generativelanguage.googleapis.com")
+      ? Response.json({
           candidates: [{ content: { parts: [{ text: "top" }] } }],
-        }),
+        })
+      : Response.json({ choices: [{ message: { content: "top" } }] }),
+  );
+  assert.equal(
+    await ai({ GROQ_API_KEY: "test", GEMINI_API_KEY: "test" }, "top scorer"),
+    "top",
+  );
+  assert.equal(mocked.mock.calls.length, 1);
+  assert.equal(diagnostics["gemini-3.5-flash-lite"], "Ready");
+});
+test("inference falls back to Groq when Gemini is rate limited", async (t) => {
+  const mocked = t.mock.method(globalThis, "fetch", async (url) =>
+    String(url).includes("generativelanguage.googleapis.com")
+      ? new Response("", { status: 429 })
+      : Response.json({ choices: [{ message: { content: "top" } }] }),
   );
   assert.equal(
     await ai({ GROQ_API_KEY: "test", GEMINI_API_KEY: "test" }, "top scorer"),
     "top",
   );
   assert.equal(mocked.mock.calls.length, 2);
-  assert.equal(diagnostics["groq-openai-gpt-oss-20b"], "HTTP 429");
+  assert.match(diagnostics["gemini-3.5-flash-lite"], /HTTP 429/);
 });
+
 test("Web Push encrypts a wicket and retires expired subscriptions", async (t) => {
   const store = new Map(),
     vap = await keys({

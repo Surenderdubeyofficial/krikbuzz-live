@@ -2,6 +2,24 @@ export const diagnostics = {};
 export async function ai(env, prompt) {
   const providers = [
     {
+      key: env.GEMINI_API_KEY,
+      name: "gemini-3.5-flash-lite",
+      url: (key) =>
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" +
+        encodeURIComponent(key),
+      run: () => ({
+        headers: { "Content-Type": "application/json" },
+        body: {
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { maxOutputTokens: 220, temperature: 0 },
+        },
+      }),
+      read: (data) =>
+        data.candidates?.[0]?.content?.parts
+          ?.map((part) => part.text || "")
+          .join(""),
+    },
+    {
       key: env.GROQ_API_KEY,
       name: "groq-openai-gpt-oss-20b",
       url: "https://api.groq.com/openai/v1/chat/completions",
@@ -17,23 +35,7 @@ export async function ai(env, prompt) {
           temperature: 0,
         },
       }),
-      read: (d) => d.choices?.[0]?.message?.content,
-    },
-    {
-      key: env.GEMINI_API_KEY,
-      name: "gemini-3.5-flash-lite",
-      url: (key) =>
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" +
-        encodeURIComponent(key),
-      run: () => ({
-        headers: { "Content-Type": "application/json" },
-        body: {
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { maxOutputTokens: 220, temperature: 0 },
-        },
-      }),
-      read: (d) =>
-        d.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join(""),
+      read: (data) => data.choices?.[0]?.message?.content,
     },
   ];
   for (const provider of providers) {
@@ -42,11 +44,11 @@ export async function ai(env, prompt) {
       continue;
     }
     try {
-      const request = provider.run(provider.key),
-        url =
-          typeof provider.url === "function"
-            ? provider.url(provider.key)
-            : provider.url;
+      const request = provider.run(provider.key);
+      const url =
+        typeof provider.url === "function"
+          ? provider.url(provider.key)
+          : provider.url;
       const response = await fetch(url, {
         method: "POST",
         signal: AbortSignal.timeout(8000),
